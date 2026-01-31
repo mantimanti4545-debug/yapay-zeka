@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Space Shooter - Skor Sistemi</title>
+<style>
+html,body{margin:0;overflow:hidden;background:black}
+canvas{display:block}
+#score{
+  position: fixed;
+  top: 20px;
+  right: 30px;
+  font-family: monospace;
+  font-size: 28px;
+  color: #00ffff;
+  text-shadow: 0 0 10px #00ffff;
+}
+</style>
+</head>
+<body>
+<div id="score">Skor: 0</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+/* SCENE SETUP */
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.1, 5000);
+camera.position.z = 300;
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0x555555));
+const light = new THREE.PointLight(0xff5555, 2, 2000);
+light.position.set(0, 200, 300);
+scene.add(light);
+
+/* STARS */
+const starGeo = new THREE.BufferGeometry();
+const starCount = 12000;
+const starPos = new Float32Array(starCount*3);
+for(let i=0;i<starPos.length;i++) starPos[i]=(Math.random()-0.5)*4000;
+starGeo.setAttribute("position", new THREE.BufferAttribute(starPos,3));
+scene.add(new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xffffff,size:1})));
+
+/* PLAYER SHIP */
+const ship = new THREE.Group();
+const body = new THREE.Mesh(
+  new THREE.ConeGeometry(20, 80, 16),
+  new THREE.MeshStandardMaterial({color:0xaaaaaa, metalness:0.8})
+);
+body.rotation.x = Math.PI/2;
+ship.add(body);
+
+// Turret
+const turret = new THREE.Mesh(
+  new THREE.CylinderGeometry(6, 6, 10, 12),
+  new THREE.MeshStandardMaterial({color:0x00ffff})
+);
+turret.position.y = 15;
+ship.add(turret);
+
+// Barrel
+const barrel = new THREE.Mesh(
+  new THREE.BoxGeometry(4,4,40),
+  new THREE.MeshStandardMaterial({color:0xffffff})
+);
+barrel.position.y = 15;
+barrel.position.z = 30;
+ship.add(barrel);
+
+ship.position.z = 0;
+scene.add(ship);
+
+/* CONTROLS */
+const keys = {};
+addEventListener("keydown", e=> keys[e.key]=true);
+addEventListener("keyup", e=> keys[e.key]=false);
+
+/* BULLETS */
+const bullets=[];
+function shoot(){
+  const b = new THREE.Mesh(
+    new THREE.SphereGeometry(3, 8, 8),
+    new THREE.MeshBasicMaterial({color:0xff0000})
+  );
+  b.position.copy(ship.position);
+  b.position.y += 15;
+  b.position.z += 30;
+  b.speed = 20;
+  bullets.push(b);
+  scene.add(b);
+}
+addEventListener("click", shoot);
+
+/* METEORS */
+const meteors=[];
+function spawnMeteor(){
+  const size = 30 + Math.random()*30; 
+  const m = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(size),
+    new THREE.MeshStandardMaterial({color:0xff2222})
+  );
+  m.position.set(
+    (Math.random()-0.5)*400,
+    300,
+    (Math.random()-0.5)*200
+  );
+  m.speed = 1 + Math.random()*2;
+  meteors.push(m);
+  scene.add(m);
+}
+setInterval(spawnMeteor, 1000);
+
+/* SKOR */
+let score = 0;
+const scoreEl = document.getElementById("score");
+
+/* RESIZE */
+addEventListener("resize",()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+
+/* GAME LOOP */
+function animate(){
+  requestAnimationFrame(animate);
+
+  // GEMİ HAREKETİ
+  if(keys["a"]) ship.position.x -= 6;
+  if(keys["d"]) ship.position.x += 6;
+  if(keys["w"]) ship.position.y += 6;
+  if(keys["s"]) ship.position.y -= 6;
+  ship.rotation.z = -ship.position.x*0.002;
+
+  // BULLETS
+  bullets.forEach((b,bi)=>{
+    b.position.y += b.speed;
+
+    // METEOR ÇARPMASI
+    meteors.forEach((m,mi)=>{
+      if(b.position.distanceTo(m.position) < 15 + m.geometry.parameters.radius){
+        scene.remove(m);
+        scene.remove(b);
+        meteors.splice(mi,1);
+        bullets.splice(bi,1);
+        score += 10; // Her vurulan meteor 10 puan
+        scoreEl.textContent = "Skor: " + score;
+      }
+    });
+
+    if(b.position.y>400){
+      scene.remove(b);
+      bullets.splice(bi,1);
+    }
+  });
+
+  // METEOR HAREKETİ
+  meteors.forEach((m,mi)=>{
+    m.position.y -= m.speed;
+    m.rotation.x += 0.01;
+    m.rotation.y += 0.02;
+    if(m.position.y < -300){
+      scene.remove(m);
+      meteors.splice(mi,1);
+    }
+  });
+
+  renderer.render(scene,camera);
+}
+animate();
+</script>
+</body>
+</html>
